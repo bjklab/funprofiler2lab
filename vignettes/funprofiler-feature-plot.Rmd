@@ -1,0 +1,232 @@
+---
+title: "Focusing on one KO or pathway, with or without CLR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Focusing on one KO or pathway, with or without CLR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 96)
+options(tibble.width = 80)
+```
+
+Often the question is about one function: is a resistance gene enriched in
+the gut, does a pathway change after treatment, how much of the skin
+community's gene content goes to one transporter?
+`funprofiler_feature_plot()` pulls out the abundance of one KO, or of all
+KOs of a pathway, in every sample, including the samples where it was not
+detected, and plots it by group, as per-subject trajectories, or as the
+change from each subject's first sample to their last.
+`funprofiler_feature_abundance()` returns the values behind the plot, for
+modelling.
+
+```{r child = "children/_files-you-need.Rmd"}
+```
+
+## Pick out a KO
+
+Combine the profiles with the run table, as in
+`vignette("funprofiler-aggregate")`:
+
+```{r aggregate}
+library(funprofiler2lab)
+
+profiles <- funprofiler_aggregate(funprofiler_example("profiles"),
+                                  metadata = funprofiler_example("runs"))
+```
+
+`funprofiler_feature_abundance()` finds the KOs whose `level` column (by
+default `"ko"`) matches `feature` and adds up their abundance in each sample.
+Samples where none was detected get 0, which matters: the profiles only list
+KOs that *were* detected, so simply filtering them would leave out the
+zeros. `keep` carries sample-level columns along. Here, the
+*E. coli*-type tryptophanase *tnaA* (K01667), which makes indole from
+tryptophan and is typical of gut Enterobacteriaceae:
+
+```{r abundance}
+tnaA <- funprofiler_feature_abundance(
+  profiles, "K01667",
+  keep = c("host_subject_id", "isolation_source", "collection_date")
+)
+tnaA
+```
+
+`n_kos` counts the matching KOs detected in each sample. `feature` is a
+regular expression, matched ignoring case, so `"K01667|K01668"` adds up two
+KOs. Use `fixed = TRUE` to match the text exactly.
+
+## Compare groups
+
+With no `subject`, `funprofiler_feature_plot()` draws a box plot per
+`group`, with each sample as a point. `label` names the feature in the axis
+title, and `italic = TRUE` sets it in italics, as for a gene symbol:
+
+```{r groups, fig.alt = "Box plots of tnaA (K01667) relative abundance by swab type."}
+funprofiler_feature_plot(profiles, "K01667", group = "isolation_source",
+                         label = "tnaA", italic = TRUE)
+```
+
+## CLR-transformed abundance
+
+Relative abundances are compositional: when one function's share grows, all
+the others shrink as a share of the total, even if their absolute amounts
+are unchanged. The centred log-ratio (CLR) compares a feature with the
+geometric mean of the whole sample instead, and is the usual scale for
+comparing a feature across samples. Set `clr = TRUE`:
+
+```{r clr, fig.alt = "Box plots of CLR-transformed tnaA abundance by swab type."}
+funprofiler_feature_plot(profiles, "K01667", group = "isolation_source",
+                         label = "tnaA", italic = TRUE, clr = TRUE)
+```
+
+How the CLR is computed:
+
+1. The matching KOs are added together into one part, so a pathway with
+   many KOs is one part, not many.
+2. Every other KO (`clr_level = "ko"`) is a part of its own. A KO not
+   detected in a sample counts as 0 there.
+3. Zeros are replaced with `pseudocount`, by default half the smallest
+   non-zero abundance in the data.
+4. The feature's CLR is its log abundance minus the mean log abundance of
+   all parts in the sample.
+
+Samples where the feature was not detected therefore get a low CLR value
+determined by the pseudocount, not a missing value. Because funprofiler only
+reports KOs detected in a sample, the CLR depends on which samples are
+analysed together and on the pseudocount; report both, and check that
+conclusions hold for another pseudocount (`pseudocount = 0.001`, say).
+
+## Pathways and other KEGG levels
+
+With KEGG annotation joined (see `vignette("funprofiler-aggregate")`),
+`level` can be any annotation column, so a feature can be a whole pathway:
+
+```{r kegg-show, eval = FALSE}
+profiles <- funprofiler_aggregate(
+  funprofiler_example("profiles"),
+  metadata = funprofiler_example("runs"),
+  kegg = funprofiler_kegg("data/kegg/ko00001.keg")
+)
+```
+
+```{r kegg, include = FALSE, eval = has_kegg}
+profiles <- funprofiler_aggregate(
+  funprofiler_example("profiles"),
+  metadata = funprofiler_example("runs"),
+  kegg = kegg
+)
+```
+
+| `level` | `feature`, for example | Adds up |
+|---------|------------------------|---------|
+| `"ko"` (default) | `"K01667"` | one KO |
+| `"pathway"` | `"beta-Lactam resistance"` | the KOs of a pathway map |
+| `"pathway_class"` | `"Drug resistance: antimicrobial"` | the KOs of a class of pathways |
+| `"ko_symbol"` | `"^bla"` | KOs by gene symbol |
+| `"ko_name"` | `"beta-lactamase"` | KOs by name |
+
+`pathway` lists all of a KO's pathways, so a KO matches if any of them does,
+and is counted once however many match. Here, the KOs of the KEGG
+"beta-Lactam resistance" map, which include beta-lactamases, penicillin-binding
+proteins and efflux pumps:
+
+```{r pathway, eval = has_kegg, fig.alt = "Box plots of beta-Lactam resistance pathway relative abundance by swab type."}
+funprofiler_feature_plot(profiles, "beta-Lactam resistance",
+                         level = "pathway", group = "isolation_source")
+```
+
+```{r pathway-kos, eval = has_kegg}
+bl <- profiles[grepl("beta-Lactam resistance", profiles$pathway), ]
+head(sort(table(paste(bl$ko, bl$ko_symbol)), decreasing = TRUE), 10)
+```
+
+Regular expressions treat `(`, `)`, `[`, `+` and `.` specially, and several
+KEGG pathway names contain them, e.g. "Citrate cycle (TCA cycle)". Use
+`fixed = TRUE` for such names (the match is then case-sensitive), or escape
+them: `"Citrate cycle \\(TCA"`.
+
+## Follow subjects over time
+
+With `subject`, each subject's samples are joined by a line. `time` (a date
+or number) orders the samples and places them on the x axis; without it,
+the x axis shows the samples' order ("Sample 1", "Sample 2", ...). Five
+subjects gave repeat stool or perirectal swabs, days to weeks apart. They
+were enrolled months apart, so rather than calendar dates, use the days
+since each subject's first sample:
+
+```{r trajectory, fig.alt = "tnaA abundance over time in perirectal and stool swabs, one line per subject, in a panel per swab type."}
+profiles$study_day <- as.numeric(
+  profiles$collection_date -
+    ave(profiles$collection_date, profiles$host_subject_id, FUN = min)
+)
+
+perirectal_and_stool <- profiles[profiles$isolation_source %in%
+                                   c("Perirectal Swab", "Stool Swab"), ]
+
+funprofiler_feature_plot(perirectal_and_stool, "K01667",
+                         label = "tnaA", italic = TRUE,
+                         subject = "host_subject_id", time = "study_day",
+                         group = "isolation_source")
+```
+
+With `group`, each group gets its own panel and colour, and a subject
+sampled at two sites (GOL_017) gets a line in each. Subjects with one sample
+in a group appear as single points.
+
+`type = "change"` plots each subject's change from first to last sample
+(percentage points, or CLR units with `clr = TRUE`), and `type = "both"` puts
+the two plots side by side. Subjects with a single sample are left out of the
+change plot, with a message. Here, for the stool swabs alone:
+
+```{r both, fig.width = 8, fig.alt = "Left: CLR-transformed tnaA abundance over time in stool swabs, one line per subject. Right: change from first to last stool swab per subject."}
+stool <- profiles[profiles$isolation_source == "Stool Swab", ]
+
+funprofiler_feature_plot(stool, "K01667", label = "tnaA", italic = TRUE,
+                         subject = "host_subject_id", time = "study_day",
+                         clr = TRUE, type = "both")
+```
+
+With `group`, the change plot compares groups. In a cohort with paired
+samples, for example before and after antibiotics in treated and untreated
+patients, the same call compares the groups' changes:
+
+```{r groups-change, eval = FALSE}
+funprofiler_feature_plot(profiles, "beta-Lactam resistance",
+                         level = "pathway", subject = "patient_id",
+                         group = "treatment", time = "collection_date",
+                         clr = TRUE, type = "both")
+```
+
+## Modelling
+
+`funprofiler_feature_abundance()` gives one row per sample, ready for a
+model. For paired samples, compute each subject's change and compare
+groups:
+
+```{r model, eval = FALSE}
+bl <- funprofiler_feature_abundance(
+  profiles, "beta-Lactam resistance", level = "pathway", clr = TRUE,
+  keep = c("patient_id", "treatment", "collection_date")
+)
+bl <- bl[order(bl$patient_id, bl$collection_date), ]
+change <- aggregate(clr ~ patient_id + treatment, data = bl,
+                    FUN = function(x) x[length(x)] - x[1])
+summary(lm(clr ~ treatment, data = change))
+```
+
+## Customising and saving
+
+The plots are ggplot objects (`type = "both"` gives a patchwork object), so
+they can be changed with `+` and saved with `ggsave()`. The per-sample values
+are in the plot's `data` element.
+
+```{r save, eval = FALSE}
+p <- funprofiler_feature_plot(profiles, "K01667", label = "tnaA",
+                              italic = TRUE, subject = "host_subject_id",
+                              time = "collection_date", clr = TRUE,
+                              type = "both")
+ggplot2::ggsave("figs/tnaA_clr.pdf", p, width = 8, height = 6)
+```

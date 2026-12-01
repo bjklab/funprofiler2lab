@@ -1,0 +1,51 @@
+url: https://bjklab.github.io/funprofiler2lab/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+
+reference:
+  - title: Combine profiles
+    desc: >
+      Read a project's funprofiler KO profiles into one table, and join
+      sample metadata and KEGG annotation.
+    contents:
+      - funprofiler_aggregate
+      - funprofiler_kegg
+  - title: Plot the cohort
+    desc: >
+      See how the cohort was sampled: one row per subject, one point per
+      sample.
+    contents:
+      - funprofiler_timeline
+  - title: Plot abundances
+    desc: >
+      A samples x functions heatmap of KOs or pathways, and a focused plot
+      of one KO or pathway across samples, subjects and groups, raw or
+      CLR-transformed.
+    contents:
+      - funprofiler_heatmap
+      - funprofiler_feature_plot
+      - funprofiler_feature_abundance
+  - title: Example data
+    desc: >
+      funprofiler KO profiles and run metadata from BioProject
+      PRJNA1556220, installed with the package.
+    contents:
+      - funprofiler_example
+  - title: Package
+    contents:
+      - funprofiler2lab-package
+
+articles:
+  - title: Workflow
+    navbar: Workflow
+    contents:
+      - funprofiler-aggregate
+      - funprofiler-timeline
+      - funprofiler-heatmap
+      - funprofiler-feature-plot

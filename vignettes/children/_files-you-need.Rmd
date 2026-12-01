@@ -1,0 +1,90 @@
+## Files you need
+
+funprofiler2lab works on files you already have, made by
+[fmh-funprofiler](https://github.com/KoslickiLab/fmh-funprofiler) (usually
+through [sra2lab](https://github.com/bjklab/sra2lab)) and downloaded from NCBI
+and KEGG. A typical analysis directory looks like this:
+
+```
+~/projects/
+├── KOs_sketched_scaled_1000.sig.zip    <- KO sketch database (shared)
+└── PRJNA1556220/                       <- analysis directory (working directory)
+    └── data/
+        ├── PRJNA1556220_runs.csv       <- run metadata
+        ├── kegg/
+        │   └── ko00001.keg             <- KEGG KO hierarchy (optional)
+        └── funprofiler/                <- one *_ko_profiles.csv per run
+```
+
+**The KO database.** funprofiler compares FracMinHash sketches of each
+sample's translated reads with sketches of the KEGG Orthology (KO) groups.
+The pre-built KO sketches are on Zenodo
+(<https://zenodo.org/records/10045253>);
+`KOs_sketched_scaled_1000.sig.zip` holds protein sketches at k = 7, 11 and
+15, scaled = 1000, and is what `sra2lab::funprofiler_runs()` uses by
+default (sketches at other scaled values:
+<https://zenodo.org/records/10981414>). funprofiler2lab never reads the
+database, but the profiles' `k` and `scaled` (in each file name) come from
+it.
+
+**KEGG annotation (optional).** A profile lists KO identifiers
+(`ko:K01990`) and their abundance, nothing more. For gene names and the
+pathways each KO belongs to, `funprofiler_kegg()` downloads the KEGG
+Orthology hierarchy (`ko00001`, about 4 MB) from the KEGG REST API, saves it
+and reads it:
+
+```{r download-kegg, eval = FALSE}
+kegg <- funprofiler_kegg("data/kegg/ko00001.keg")
+```
+
+Later calls read the saved file, so the annotation stays fixed for the
+whole analysis; note the "last updated" date it prints in your methods. The
+KEGG REST API is free for academic use
+([terms](https://www.kegg.jp/kegg/legal.html)), but KEGG data may not be
+redistributed, so the package does not include it.
+
+**Run metadata.** `sra2lab::get_bioproject_runs()` returns one row per SRA
+run, with the BioSample attributes the submitters gave (subject, collection
+date, body site, ...). Save it next to the profiles:
+
+```{r get-runs, eval = FALSE}
+runs <- sra2lab::get_bioproject_runs("PRJNA1556220")
+write.csv(runs, "data/PRJNA1556220_runs.csv", row.names = FALSE)
+```
+
+For local reads profiled with `sra2lab::funprofiler_local()`, use your own
+specimen table instead, with one row per specimen ID.
+
+**The funprofiler profiles** come from `sra2lab::funprofiler_runs()`,
+`funprofiler_stream()`, `funprofiler_local()` or `multiprocess_runs()`, one
+`<id>_k<k>_scale<scaled>_ko_profiles.csv` per sample and setting; see
+`vignette("funprofiler-workflow", package = "sra2lab")`.
+
+### The example data
+
+funprofiler2lab ships the KO profiles of 18 runs from BioProject
+[PRJNA1556220](https://www.ncbi.nlm.nih.gov/sra/PRJNA1556220), "Microbiome
+changes in the peri-heart transplant setting", profiled with
+`sra2lab::funprofiler_runs()` against `KOs_sketched_scaled_1000.sig.zip`
+(k = 11, scaled = 1000): the 8 runs of the sra2lab funprofiler vignette, plus
+repeat stool and perirectal swabs from the same subjects, so that five
+subjects have two to six samples each. They are the same runs as the example
+data of [sylph2lab](https://github.com/bjklab/sylph2lab). It also ships the
+run table for all 67 runs of the BioProject. `funprofiler_example()` gives
+their paths, which stand in for `data/funprofiler` and
+`data/PRJNA1556220_runs.csv` below.
+
+```{r kegg-setup, include = FALSE}
+# The KEGG examples need the KEGG hierarchy, downloaded once per session.
+# Without a connection they are skipped.
+kegg_file <- file.path(tempdir(), "ko00001.keg")
+kegg <- tryCatch(suppressMessages(funprofiler2lab::funprofiler_kegg(kegg_file)),
+                 error = function(e) NULL)
+has_kegg <- !is.null(kegg)
+```
+
+```{r kegg-note, echo = FALSE, results = "asis", eval = !has_kegg}
+cat("> **Note:** the KEGG hierarchy could not be downloaded when this",
+    "vignette was built, so the examples that use it are shown without",
+    "their output.\n")
+```

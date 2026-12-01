@@ -1,0 +1,27 @@
++D	KO
+#<h2><a href="/kegg/brite.html"><img src="/Fig/bget/kegg3.gif" align="middle" border=0></a>&nbsp; KEGG Orthology (KO)</h2>
+!
+A09100 Metabolism
+B  09101 Carbohydrate metabolism
+C    00010 Glycolysis / Gluconeogenesis [PATH:ko00010]
+D      K00845  glk; glucokinase [EC:2.7.1.2]
+D      K01810  GPI, pgi; glucose-6-phosphate isomerase [EC:5.3.1.9]
+C    00052 Galactose metabolism [PATH:ko00052]
+D      K00845  glk; glucokinase [EC:2.7.1.2]
+C    00500 Starch and sucrose metabolism [PATH:ko00500]
+D      K01810  GPI, pgi; glucose-6-phosphate isomerase [EC:5.3.1.9]
+B  09113 Global maps only
+C    01100 Metabolic pathways
+D      K01810  GPI, pgi; glucose-6-phosphate isomerase [EC:5.3.1.9]
+A09180 Brite Hierarchies
+B  09183 Protein families: signaling and cellular processes
+C    02000 Transporters [BR:ko02000]
+D      K01990  ABC-2.A; ABC-2 type transport system ATP-binding protein
+A09190 Not Included in Pathway or Brite
+B  09194 Poorly characterized
+C    99997 Function unknown
+D      K07497  K07497; putative transposase
+!
+#
+#[ KO | BRITE | KEGG2 | KEGG ]
+#Last updated: November 30, 2026

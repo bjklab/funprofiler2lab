@@ -1,0 +1,179 @@
+---
+title: "Heatmaps of KO and pathway abundances"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Heatmaps of KO and pathway abundances}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7.5,
+                      fig.height = 6, dpi = 96)
+```
+
+`funprofiler_heatmap()` draws a samples x functions heatmap with
+`ggplot2::geom_tile()`: one column per sample, one row per KO or pathway,
+and the tile colour showing abundance. It sums the KOs of each row, keeps
+the most abundant rows, and can log- or CLR-transform the values, cluster
+the rows and columns, and split the samples into panels.
+
+```{r child = "children/_files-you-need.Rmd"}
+```
+
+The KEGG annotation matters most here: without it, rows can only be KO
+identifiers; with it, they can be labelled with gene symbols, and KOs can be
+added up into pathways.
+
+## A first heatmap
+
+Combine the profiles with the run table, as in
+`vignette("funprofiler-aggregate")`:
+
+```{r aggregate}
+library(funprofiler2lab)
+
+profiles <- funprofiler_aggregate(funprofiler_example("profiles"),
+                                  metadata = funprofiler_example("runs"))
+```
+
+By default, `funprofiler_heatmap()` shows the relative abundance (%) of the
+30 KOs with the highest mean abundance. Here the samples are split into
+panels by swab type with `group`:
+
+```{r default, fig.alt = "Heatmap of the 30 most abundant KOs across 18 samples, in panels by swab type."}
+funprofiler_heatmap(profiles, group = "isolation_source")
+```
+
+Most of the abundant KOs are housekeeping and transport functions found in
+nearly every sample: ABC transporter components, DNA helicases and
+polymerases, Clp chaperones. The top row, though, is K21572, and K21573 is
+fourth: *susD* and *susC*, the starch-utilisation system of gut
+*Bacteroides*, brightest in the stool swabs and missing from some skin
+swabs. Abundances are small (no single KO is more than about 2% of a
+sample), because a metagenome's KO content is spread over thousands of KOs.
+Grey tiles are KOs not detected in that sample.
+
+## Transformations
+
+`transform = "log10"` spreads out the low abundances:
+
+```{r log10, fig.alt = "The same heatmap on a log10 scale."}
+funprofiler_heatmap(profiles, group = "isolation_source", transform = "log10")
+```
+
+`transform = "clr"` shows the centred log-ratio: each KO's log abundance
+relative to the mean log abundance of all KOs in that sample. CLR values
+compare features within a sample on a common, symmetric scale, and are the
+usual input for compositional analyses:
+
+```{r clr, fig.alt = "The heatmap as centred log-ratios, with every tile coloured."}
+funprofiler_heatmap(profiles, group = "isolation_source", transform = "clr")
+```
+
+The CLR is computed per sample over *all* features at the chosen level, not
+only the ones shown. Because the log of zero is undefined, features not
+detected in a sample are first given a small `pseudocount` (by default half
+the smallest non-zero abundance in the data), so every tile is coloured.
+Change it with `pseudocount =`, and report it, since CLR values depend on it.
+With thousands of KOs, most of them undetected in any one sample, the
+pseudocount weighs heavily in the CLR at the KO level; pathways (below) are
+less sensitive to it.
+
+## Clustering and labels
+
+`cluster` orders the features (`"features"`), samples (`"samples"`) or both
+by hierarchical clustering, so that features found together and similar
+samples sit next to each other. With `group`, samples are clustered within
+each panel. `sample_label` names another column to label the samples with:
+
+```{r cluster, fig.alt = "CLR heatmap with KOs and samples ordered by hierarchical clustering, samples labelled by subject and swab type."}
+profiles$label <- paste(profiles$host_subject_id, profiles$isolation_source)
+
+funprofiler_heatmap(profiles, transform = "clr", cluster = "both",
+                    sample_label = "label")
+```
+
+## KEGG names and pathways
+
+With KEGG annotation joined (see `vignette("funprofiler-aggregate")`), KO
+rows are labelled with their gene symbols, and `feature` can be a pathway
+level:
+
+```{r kegg-show, eval = FALSE}
+profiles <- funprofiler_aggregate(
+  funprofiler_example("profiles"),
+  metadata = funprofiler_example("runs"),
+  kegg = funprofiler_kegg("data/kegg/ko00001.keg")
+)
+```
+
+```{r kegg, include = FALSE, eval = has_kegg}
+profiles <- funprofiler_aggregate(
+  funprofiler_example("profiles"),
+  metadata = funprofiler_example("runs"),
+  kegg = kegg
+)
+```
+
+```{r kegg-ko, eval = has_kegg, fig.alt = "Heatmap of the 30 most abundant KOs, labelled with KO and gene symbol, on a log10 scale."}
+funprofiler_heatmap(profiles, group = "isolation_source", transform = "log10")
+```
+
+`feature` is any column of the profiles:
+
+| `feature` | Rows |
+|-----------|------|
+| `"ko"` (default) | each KO, labelled with its symbol when KEGG annotation is joined (`feature_label = "ko_label"`) |
+| `"pathway"` | KEGG pathway maps, e.g. "Glycolysis / Gluconeogenesis" |
+| `"pathway_class"` | pathway classes, e.g. "Carbohydrate metabolism" |
+| `"pathway_category"` | top-level categories, e.g. "Metabolism" |
+
+For the pathway levels, each KO counts towards every pathway it belongs to,
+so a pathway's abundance is the summed abundance of its KOs in the sample.
+Because KOs are shared between pathways, a sample's pathway abundances add
+up to more than 100%. KOs in no pathway map are gathered in an
+"Unassigned" row, which is usually the largest; hide it with
+`show_unassigned = FALSE`:
+
+```{r pathway, eval = has_kegg, fig.height = 6.5, fig.alt = "Heatmap of the 30 most abundant KEGG pathways on a log10 scale, in panels by swab type."}
+funprofiler_heatmap(profiles, feature = "pathway", transform = "log10",
+                    group = "isolation_source", show_unassigned = FALSE)
+```
+
+Pathway classes give a coarser summary:
+
+```{r class, eval = has_kegg, fig.height = 6.5, fig.alt = "CLR heatmap of KEGG pathway classes, clustered, in panels by swab type."}
+funprofiler_heatmap(profiles, feature = "pathway_class", transform = "clr",
+                    cluster = "both", group = "isolation_source",
+                    show_unassigned = FALSE)
+```
+
+The hidden "Unassigned" row still counts in the CLR, as one part of each
+sample's composition. To leave those KOs out altogether, filter the data
+first, e.g. `profiles[!is.na(profiles$pathway), ]`. To focus on some
+categories (only metabolism, say), filter the KEGG table before
+`funprofiler_aggregate()`, as shown in `vignette("funprofiler-aggregate")`.
+
+## Customising and saving
+
+The result is a ggplot, so scales, themes and labels can be changed with `+`.
+The plotted values are in its `data` element (columns `sample`, `feature`,
+`abundance` and `value`), which is useful for checking a tile:
+
+```{r data}
+p <- funprofiler_heatmap(profiles, top_n = 5)
+head(p$data)
+```
+
+```{r save, eval = FALSE}
+library(ggplot2)
+
+p <- funprofiler_heatmap(profiles, feature = "pathway", transform = "log10",
+                         group = "isolation_source", palette = "magma") +
+  theme(legend.position = "bottom")
+ggsave("figs/pathway_heatmap.pdf", p, width = 9, height = 8)
+```
+
+For heatmaps with many samples, drop the sample labels with
+`theme(axis.text.x = element_blank())`.

@@ -1,0 +1,225 @@
+---
+title: "Combining funprofiler profiles with metadata and KEGG annotation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Combining funprofiler profiles with metadata and KEGG annotation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(tibble.width = 80)
+```
+
+funprofiler writes one profile per sample and setting: a table of the KEGG
+Orthology (KO) groups it found, with each KO's share of the sample's KO
+content. `funprofiler_aggregate()` reads all of a project's profiles into one
+tibble, with one row per sample and KO, and joins two things funprofiler
+does not know about: the samples' metadata (subject, date, body site, ...)
+and what each KO is (its gene name and KEGG pathways). Every other
+funprofiler2lab function starts from that tibble.
+
+```{r child = "children/_files-you-need.Rmd"}
+```
+
+## Read the profiles
+
+Point `funprofiler_aggregate()` at the directory of profiles. It reads every
+file ending in `_ko_profiles.csv` and stacks them:
+
+```{r read}
+library(funprofiler2lab)
+
+profile_dir <- funprofiler_example("profiles")   # in a real analysis: "data/funprofiler"
+head(list.files(profile_dir))
+
+profiles <- funprofiler_aggregate(profile_dir)
+profiles
+```
+
+Each row is one KO detected in one sample:
+
+| Column | Meaning |
+|--------|---------|
+| `sample_id` | the sample, from the file name (the run accession for `sra2lab::funprofiler_runs()`) |
+| `ko` | the KO, e.g. `K01990` (funprofiler's `ko_id` without the `ko:` prefix) |
+| `k`, `scaled` | the protein k-mer size and scaled value of the profile, from the file name |
+| `abundance` | the KO's share of the KO content found in the sample, as funprofiler reports it (a sample's abundances sum to 1) |
+| `relative_abundance` | the same, in percent; the plotting functions use this by default |
+| `ko_label` | a label for plots: the KO, with its gene symbol when KEGG annotation is joined |
+| `ko_id`, `profile_file` | funprofiler's KO identifier and the file the row came from |
+
+The number of KOs detected per sample varies with sequencing depth and with
+how much of the sample's DNA is microbial rather than human:
+
+```{r richness}
+table(profiles$sample_id)
+```
+
+`profiles` can also be a vector of file paths (to read only some), or a
+data frame you have already read, with the sample in `sample_id` or
+`run_accession`.
+
+### Profiles made at several settings
+
+`sra2lab::funprofiler_runs()` can profile each run at several `k` and
+`scaled` values, giving one file per setting. `funprofiler_aggregate()` reads
+them all, records each row's `k` and `scaled`, and tells you when there is
+more than one setting. Keep one before plotting (the plotting functions
+stop otherwise, since a sample's KOs would be counted twice):
+
+```{r settings, eval = FALSE}
+profiles <- funprofiler_aggregate("data/funprofiler", k = 11, scaled = 1000)
+```
+
+### Sample IDs from other file names
+
+Profiles from sra2lab are named `<id>_k<k>_scale<scaled>_ko_profiles.csv`.
+Profiles named otherwise get the file name without `_ko_profiles` and
+`.csv` as their ID, and no `k` or `scaled`. To take the ID from elsewhere in
+the path, pass a regular expression with `sample_pattern`; here, from the
+directory each profile is in:
+
+```{r pattern, eval = FALSE}
+profiles <- funprofiler_aggregate(
+  Sys.glob("results/*/ko_profile.csv"),
+  sample_pattern = "(?<=results/)[^/]+"
+)
+```
+
+## Join sample metadata
+
+Give the run table (or its path) as `metadata`. It is joined by matching
+`sample_id` to the table's `run_accession` column:
+
+```{r metadata}
+profiles <- funprofiler_aggregate(
+  profile_dir,
+  metadata = funprofiler_example("runs")   # "data/PRJNA1556220_runs.csv"
+)
+
+unique(profiles[, c("sample_id", "host_subject_id", "isolation_source",
+                    "collection_date")])
+```
+
+Every KO now carries its sample's subject, swab type and date, ready for
+plotting and modelling. A few things to know:
+
+- For `sra2lab::funprofiler_local()` profiles, or your own metadata, name
+  the ID column with `metadata_id`, e.g. `metadata_id = "specimen_id"`.
+- The metadata must have one row per sample; duplicated IDs are an error.
+- Samples with no metadata row are kept, with `NA` metadata, and listed in a
+  warning, so a typo in an ID does not silently drop data.
+- Metadata columns that share a name with a funprofiler2lab column get the
+  suffix `_metadata`.
+
+## Join KEGG annotation
+
+A KO identifier alone says little. `funprofiler_kegg()` reads the KEGG
+Orthology hierarchy (see [Files you need](#files-you-need)), which names
+every KO and places it in KEGG's pathway maps:
+
+```{r kegg-show, eval = FALSE}
+kegg <- funprofiler_kegg("data/kegg/ko00001.keg")
+```
+
+```{r kegg, eval = has_kegg}
+kegg
+```
+
+A KO appears once for every place it has in the hierarchy. Its four levels
+are the `category` (e.g. "Metabolism"), the `class` (e.g. "Carbohydrate
+metabolism"), the `pathway` map or BRITE table (with its `pathway_id`, e.g.
+`ko00010`) and the KO itself; `type` says whether the third level is a
+pathway map (`"pathway"`), a BRITE table such as "Transporters"
+(`"brite"`), or neither (`"other"`).
+
+Give it to `funprofiler_aggregate()` as `kegg`:
+
+```{r kegg-join, eval = has_kegg}
+profiles <- funprofiler_aggregate(
+  profile_dir,
+  metadata = funprofiler_example("runs"),
+  kegg = kegg
+)
+
+profiles[1:5, c("sample_id", "ko_label", "ko_name", "pathway",
+                "pathway_class")]
+```
+
+This adds, for each KO:
+
+| Column | Meaning |
+|--------|---------|
+| `ko_symbol`, `ko_name`, `ec` | gene symbol(s), name and EC number(s), e.g. `pfkA, PFK`, `6-phosphofructokinase 1`, `2.7.1.11` |
+| `pathway` | every KEGG pathway map the KO is in, separated by `"; "` |
+| `pathway_class`, `pathway_category` | the classes and categories of those pathways |
+| `ko_label` | the KO with its symbol, e.g. `K01990 ABC-2.A` |
+
+Many KOs are in several pathways (glucokinase is in six), so `pathway`
+holds them all, in one string. `funprofiler_heatmap()` and
+`funprofiler_feature_abundance()` split that string, so a KO counts towards
+each of its pathways. KOs in BRITE tables only (many transporters,
+transcription factors and so on) or in no part of the hierarchy have no
+`pathway`:
+
+```{r unassigned, eval = has_kegg}
+# share of each sample's KO content in at least one pathway map
+assigned <- tapply(profiles$relative_abundance * !is.na(profiles$pathway),
+                   profiles$sample_id, sum)
+round(assigned, 1)
+```
+
+KEGG retires and merges KOs over time, so a few KOs in the profiles may be
+missing from a newer hierarchy; `funprofiler_aggregate()` says how many, and
+they keep their identifier with no name.
+
+### Restricting the pathways
+
+KEGG's pathway maps cover all of life, including human disease and
+physiology maps whose KOs also occur in bacteria: KOs from the example
+profiles turn up in maps such as "Amyotrophic lateral sclerosis" and
+"Huntington disease". To record only some, filter `kegg`
+before joining it, for example dropping the "Organismal Systems" and
+"Human Diseases" categories but keeping antimicrobial resistance:
+
+```{r kegg-filter, eval = has_kegg}
+kegg_microbial <- kegg[
+  !kegg$category %in% c("Organismal Systems", "Human Diseases") |
+    kegg$class == "Drug resistance: antimicrobial",
+]
+
+profiles <- funprofiler_aggregate(
+  profile_dir,
+  metadata = funprofiler_example("runs"),
+  kegg = kegg_microbial
+)
+```
+
+KOs found only in the dropped categories are then missing from
+`kegg_microbial`, so they are counted as not found and keep their
+identifier with no name.
+
+## Save the result
+
+The tibble is ordinary data, so save it for the next steps of the analysis:
+
+```{r save, eval = FALSE}
+readr::write_csv(profiles, "data/funprofiler_profiles_combined.csv.gz")
+```
+
+and summarise it with the usual tools, for example the number of distinct
+KOs detected per swab type:
+
+```{r summarise}
+aggregate(ko ~ isolation_source, data = profiles,
+          FUN = function(x) length(unique(x)))
+```
+
+## Next steps
+
+- `vignette("funprofiler-timeline")`: when was each subject sampled?
+- `vignette("funprofiler-heatmap")`: which functions are in which samples?
+- `vignette("funprofiler-feature-plot")`: how does one KO or pathway vary
+  across samples, subjects and groups?
