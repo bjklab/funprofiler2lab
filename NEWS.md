@@ -1,3 +1,14 @@
+# funprofiler2lab 0.1.1
+
+* `funprofiler_heatmap()` gains `feature_label_wrap` (`TRUE` by default),
+  which wraps feature labels longer than 40 characters, such as KEGG's
+  longer pathway names, onto two lines. This leaves more of the plot's width
+  for the tiles, so that narrow panels' labels and the sample labels fit.
+  Set it to `FALSE` to keep each label on one line.
+* Panel labels in `funprofiler_heatmap()` wrap, so they fit narrow panels.
+* The pathway heatmaps in `vignette("funprofiler-heatmap")` are taller, to
+  fit the two-line labels.
+
 # funprofiler2lab 0.1.0
 
 * First version, with four core functions, following the design of

@@ -136,14 +136,14 @@ up to more than 100%. KOs in no pathway map are gathered in an
 "Unassigned" row, which is usually the largest; hide it with
 `show_unassigned = FALSE`:
 
-```{r pathway, eval = has_kegg, fig.height = 6.5, fig.alt = "Heatmap of the 30 most abundant KEGG pathways on a log10 scale, in panels by swab type."}
+```{r pathway, eval = has_kegg, fig.height = 8, fig.alt = "Heatmap of the 30 most abundant KEGG pathways on a log10 scale, in panels by swab type."}
 funprofiler_heatmap(profiles, feature = "pathway", transform = "log10",
                     group = "isolation_source", show_unassigned = FALSE)
 ```
 
 Pathway classes give a coarser summary:
 
-```{r class, eval = has_kegg, fig.height = 6.5, fig.alt = "CLR heatmap of KEGG pathway classes, clustered, in panels by swab type."}
+```{r class, eval = has_kegg, fig.height = 8, fig.alt = "CLR heatmap of KEGG pathway classes, clustered, in panels by swab type."}
 funprofiler_heatmap(profiles, feature = "pathway_class", transform = "clr",
                     cluster = "both", group = "isolation_source",
                     show_unassigned = FALSE)

@@ -58,3 +58,48 @@ test_that("funprofiler_heatmap() splits pathways and labels KOs", {
   d$ko_label[1] <- "other"
   expect_error(funprofiler_heatmap(d), "one value per feature")
 })
+
+test_that("funprofiler_heatmap() wraps long labels unless feature_label_wrap = FALSE", {
+  long <- "Biosynthesis of siderophore group nonribosomal peptides"
+  d <- tibble::tibble(sample_id = c("A", "A", "B"),
+                      pathway = c(long, "Ribosome", "Ribosome"),
+                      relative_abundance = c(5, 10, 20))
+  y_labels <- function(p) {
+    sc <- ggplot2::ggplot_build(p)$layout$panel_scales_y[[1]]
+    sc$get_labels()
+  }
+
+  labs <- y_labels(funprofiler_heatmap(d, feature = "pathway"))
+  expect_true(paste(strwrap(long, 41), collapse = "\n") %in% labs)
+  expect_true("Ribosome" %in% labs)
+  expect_true(all(nchar(unlist(strsplit(labs, "\n"))) <= 40))
+  expect_true(all(lengths(strsplit(labs, "\n")) <= 2))
+
+  labs <- y_labels(funprofiler_heatmap(d, feature = "pathway",
+                                       feature_label_wrap = FALSE))
+  expect_true(long %in% labs)
+
+  # feature_label is wrapped too
+  d$short <- ifelse(d$pathway == long, paste(long, "(map01053)"), d$pathway)
+  labs <- y_labels(funprofiler_heatmap(d, feature = "pathway", split = FALSE,
+                                       feature_label = "short"))
+  expect_true(any(grepl("\n.*\\(map01053\\)$", labs)))
+  expect_false(paste(long, "(map01053)") %in% labs)
+
+  expect_error(funprofiler_heatmap(d, feature_label_wrap = NA), "TRUE or FALSE")
+})
+
+test_that("wrap_label() leaves short labels, NAs and long words alone", {
+  expect_equal(wrap_label(c("K00845 glk", NA), 40), c("K00845 glk", NA))
+  w <- paste(rep("x", 50), collapse = "")
+  expect_equal(wrap_label(w, 40), w)
+  expect_equal(wrap_label("aaa bbb ccc", 7), "aaa bbb\nccc")
+
+  # never more than two lines: wider lines instead
+  lbl <- paste("Biosynthesis of 12-, 14- and 16-membered macrolides and",
+               "other polyketide antibiotics")
+  w <- strsplit(wrap_label(lbl, 40), "\n")[[1]]
+  expect_length(w, 2)
+  expect_equal(paste(w, collapse = " "), lbl)
+  expect_length(strsplit(wrap_label(lbl, 20, max_lines = 3), "\n")[[1]], 3)
+})

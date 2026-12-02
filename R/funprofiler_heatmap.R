@@ -46,6 +46,16 @@
 #' @param feature_label Optional column to label the features with on the y
 #'   axis, with one value per feature. Defaults to `"ko_label"` (e.g.
 #'   `"K00845 glk"`) when `feature = "ko"` and that column exists.
+#' @param feature_label_wrap If `TRUE` (the default), feature labels on the
+#'   y axis that are longer than 40 characters, such as KEGG's longer
+#'   pathway names ("Biosynthesis of siderophore group nonribosomal
+#'   peptides") or KOs with many gene symbols, are wrapped onto two lines
+#'   (at about 40 characters, or wider for labels too long to fit two lines
+#'   of 40). This leaves more of the plot's width for the tiles, so that
+#'   narrow panels and sample labels fit, but two-line labels need taller
+#'   rows: if neighbouring labels overlap, make the plot taller. `FALSE`
+#'   keeps each label on one line. Applies to any `feature`, and to
+#'   `feature_label`.
 #' @param top_n Number of features to show, those with the highest mean
 #'   abundance across samples. `Inf` shows all.
 #' @param transform `"none"`, `"log10"` or `"clr"`; see Details.
@@ -95,7 +105,7 @@ funprofiler_heatmap <- function(data, feature = "ko",
                                 abundance = "relative_abundance",
                                 sample = "sample_id", group = NULL,
                                 sample_label = NULL, feature_label = NULL,
-                                top_n = 30,
+                                feature_label_wrap = TRUE, top_n = 30,
                                 transform = c("none", "log10", "clr"),
                                 pseudocount = NULL,
                                 cluster = c("none", "features", "samples",
@@ -103,6 +113,7 @@ funprofiler_heatmap <- function(data, feature = "ko",
                                 split = NULL, show_unassigned = TRUE,
                                 palette = "viridis") {
   check_data(data)
+  check_flag(feature_label_wrap, "feature_label_wrap")
   for (arg in c("feature", "abundance", "sample")) {
     check_string(get(arg), arg)
   }
@@ -210,7 +221,7 @@ funprofiler_heatmap <- function(data, feature = "ko",
     x_labels <- stats::setNames(sample_info[[sample_label]],
                                 sample_info$sample)
   }
-  y_labels <- ggplot2::waiver()
+  y_labels <- function(x) x
   if (!is.null(feature_label)) {
     labs_tab <- dplyr::distinct(long[!is.na(long$label),
                                      c("feature", "label")])
@@ -222,6 +233,10 @@ funprofiler_heatmap <- function(data, feature = "ko",
       lab <- unname(label_map[x])
       ifelse(is.na(lab), x, lab)
     }
+  }
+  if (feature_label_wrap) {
+    unwrapped <- y_labels
+    y_labels <- function(x) wrap_label(unwrapped(x), width = 40)
   }
   fill_label <- switch(transform,
     none = abundance_title(abundance),
@@ -256,6 +271,24 @@ funprofiler_heatmap <- function(data, feature = "ko",
 }
 
 # Internal helpers ---------------------------------------------------------
+
+# Wraps labels longer than `width` characters at spaces onto two lines (or
+# `max_lines`). Labels that would need more lines at `width` are wrapped
+# more widely instead, so no label has more than `max_lines` lines. A label
+# with no space to break at is left whole.
+wrap_label <- function(x, width = 40, max_lines = 2) {
+  vapply(x, function(s) {
+    if (is.na(s) || nchar(s) <= width) return(s)
+    w <- width
+    repeat {
+      # strwrap() keeps lines shorter than its `width`; allow `w` itself
+      lines <- strwrap(s, width = w + 1)
+      if (length(lines) <= max_lines) break
+      w <- w + 1
+    }
+    paste(lines, collapse = "\n")
+  }, character(1), USE.NAMES = FALSE)
+}
 
 kegg_multi_cols <- c("pathway", "pathway_class", "pathway_category")
 
