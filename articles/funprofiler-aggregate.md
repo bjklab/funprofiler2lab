@@ -256,7 +256,7 @@ kegg <- funprofiler_kegg("data/kegg/ko00001.keg")
 ``` r
 
 kegg
-#> # A tibble: 65,388 × 9
+#> # A tibble: 65,466 × 9
 #>    ko     ko_symbol ko_name        ec    category class pathway pathway_id type 
 #>    <chr>  <chr>     <chr>          <chr> <chr>    <chr> <chr>   <chr>      <chr>
 #>  1 K00844 HK        hexokinase     2.7.… Metabol… Carb… Glycol… ko00010    path…
@@ -269,7 +269,7 @@ kegg
 #>  8 K15916 pgi-pmi   glucose/manno… 5.3.… Metabol… Carb… Glycol… ko00010    path…
 #>  9 K24182 PFK9      6-phosphofruc… 2.7.… Metabol… Carb… Glycol… ko00010    path…
 #> 10 K00850 pfkA, PFK 6-phosphofruc… 2.7.… Metabol… Carb… Glycol… ko00010    path…
-#> # ℹ 65,378 more rows
+#> # ℹ 65,456 more rows
 ```
 
 A KO appears once for every place it has in the hierarchy. Its four
