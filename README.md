@@ -14,8 +14,8 @@ Documentation, with a worked vignette for each function:
 ## Installation
 
 ```r
-# install.packages("remotes")
-remotes::install_github("bjklab/funprofiler2lab")
+# install.packages("pak")
+pak::pak("bjklab/funprofiler2lab")
 ```
 
 ## Functions
@@ -70,8 +70,8 @@ guidance on the KO database, the KEGG hierarchy and the run metadata:
 - `vignette("funprofiler-heatmap", package = "funprofiler2lab")`: KO and pathway heatmaps
 - `vignette("funprofiler-feature-plot", package = "funprofiler2lab")`: one KO or pathway, with or without CLR
 
-Install with `remotes::install_github("bjklab/funprofiler2lab", build_vignettes = TRUE)`
-to have them available locally.
+`pak::pak()` does not build vignettes, so read them on the
+[package website](https://bjklab.github.io/funprofiler2lab/articles/).
 
 ## Notes on abundances and CLR
 
