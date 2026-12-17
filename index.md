@@ -7,7 +7,8 @@ funprofiler functions of [sra2lab](https://github.com/bjklab/sra2lab)
 (`funprofiler_runs()`, `funprofiler_stream()`, `funprofiler_local()`)
 leave off. It is the functional counterpart of
 [sylph2lab](https://github.com/bjklab/sylph2lab), for taxonomic
-profiles.
+profiles. Both are part of the
+[kmerverse](https://bjklab.github.io/kmerverse/).
 
 Documentation, with a worked vignette for each function:
 <https://bjklab.github.io/funprofiler2lab/>.
