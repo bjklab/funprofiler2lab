@@ -1,4 +1,4 @@
-# funprofiler2lab
+# funprofiler2lab <a href="https://bjklab.github.io/kmerverse/"><img src="man/figures/logo.png" align="right" height="139" alt="Part of the kmerverse" /></a>
 
 Aggregate and visualize
 [fmh-funprofiler](https://github.com/KoslickiLab/fmh-funprofiler) KEGG
@@ -7,6 +7,7 @@ functions of [sra2lab](https://github.com/bjklab/sra2lab)
 (`funprofiler_runs()`, `funprofiler_stream()`, `funprofiler_local()`) leave
 off. It is the functional counterpart of
 [sylph2lab](https://github.com/bjklab/sylph2lab), for taxonomic profiles.
+Both are part of the [kmerverse](https://bjklab.github.io/kmerverse/).
 
 Documentation, with a worked vignette for each function:
 <https://bjklab.github.io/funprofiler2lab/>.
